@@ -1758,13 +1758,25 @@ body.dragging {
   padding: 6px;
 }
 
-/* "Fra bilde": én vare om gangen */
+/* "Fra bilde": listen over varene (samme utseende som "Jeg lagde denne") */
 .scan-dialog .dialog-form button[type="submit"] {
   cursor: pointer;
 }
 
-.scan-dialog #scan-all {
-  align-self: center;
+/* Lange lister ruller inne i vinduet, så knappen nederst alltid er synlig */
+.scan-list {
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.scan-list .text-button {
+  flex-shrink: 0;
+  padding: 6px 4px;
+}
+
+#scan-add:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* "anslått" ved siden av Utløpsdato */

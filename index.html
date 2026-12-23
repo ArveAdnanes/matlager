@@ -424,13 +424,21 @@
     </div>
   </dialog>
 
-  <!-- "Fra bilde": varene AI-en fant, én om gangen -->
+  <!-- "Fra bilde": liste over varene AI-en fant. Ta bort haken på det som er feil,
+       eller trykk "Endre" for å rette en vare (skjemaet under). -->
   <dialog id="scan-dialog" class="recipe-dialog scan-dialog">
     <div class="add-header">
       <h2 id="scan-title">Leser bildet …</h2>
       <button id="scan-close" class="close-button" type="button" aria-label="Lukk">✕</button>
     </div>
     <p id="scan-status" class="suggest-status" role="status" hidden></p>
+    <div id="scan-review" hidden>
+      <p id="scan-source" class="hint cooked-hint"></p>
+      <ul id="scan-list" class="cooked-list scan-list"></ul>
+      <div class="dialog-buttons">
+        <button type="button" id="scan-add" class="primary">Legg til</button>
+      </div>
+    </div>
     <form id="scan-form" class="dialog-form" hidden>
       <p id="scan-progress" class="hint"></p>
       <label>Navn
@@ -466,10 +474,9 @@
         <input id="scan-note" type="text" placeholder="f.eks. 90 g per pakke" autocomplete="off">
       </label>
       <div class="dialog-buttons">
-        <button type="button" id="scan-skip">Hopp over</button>
-        <button type="submit" class="primary">Legg til</button>
+        <button type="button" id="scan-back">Tilbake</button>
+        <button type="submit" class="primary">Lagre</button>
       </div>
-      <button type="button" id="scan-all" class="text-button">Legg til alle</button>
     </form>
   </dialog>
 

@@ -22,7 +22,7 @@ Demobrukeren har kategorier og varer i alle tre stedene, noen varer som går ut 
 - **Kategorier:** Du lager egne kategorier per sted, f.eks. «Fisk» eller «Hermetikk». Varer kan dras mellom kategorier, og kategoriene kan sorteres og foldes sammen.
 - **Bruk snart:** Kort øverst viser varer som har gått ut, eller som går ut innen tre dager, fra alle steder.
 - **Søk** i alle varer på tvers av steder.
-- **Legg til fra bilde (AI):** Ta bilde av varer eller en kvittering, eller velg en PDF. AI-en finner varene og foreslår antall, sted, kategori og utløpsdato. Du går gjennom én og én vare før den legges inn.
+- **Legg til fra bilde (AI):** Ta bilde av varer eller en kvittering, eller velg en PDF. AI-en finner varene og foreslår antall, sted, kategori og utløpsdato. Varene vises i en liste der du tar bort haken på det som er feil, eller retter en vare med «Endre», før de legges inn.
 - **Hva kan jeg lage? (AI):** Du får forslag til middag, lunsj, frokost eller dessert ut fra det du har. Valgene i appen:
   - Ønsker som «Rask», «Vegetar», «Bare det jeg har» og «Bruk det som snart går ut»
   - Antall porsjoner

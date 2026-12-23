@@ -1,6 +1,7 @@
 // "Fra bilde": ta bilde av varer eller en kvittering (eller velg et bilde/PDF,
-// eller lim inn på PC), og la AI-en finne varene. Du går gjennom dem én og én
-// – eller legger til alle på en gang.
+// eller lim inn på PC), og la AI-en finne varene. Varene vises i en liste:
+// ta bort haken på det som er feil, trykk "Endre" for å rette en vare,
+// og legg til de som er avhuket.
 
 import { readFoodImage, aiErrorMessage, addItem, deleteItem, rememberName } from "./firebase.js";
 
@@ -8,8 +9,8 @@ const UNITS = ["stk", "pk", "g", "kg", "dl", "l"]; // gyldige enheter i appen
 const MAX_FILE_MB = 15;
 
 let options = null; // { locations, categoriesFor, findKnown, currentLocation, closeAddCard, showToast, showError }
-let found = []; // varene AI-en fant (ferdig tilpasset)
-let position = 0; // hvilken vare som vises
+let found = []; // varene AI-en fant (ferdig tilpasset), hver med checked: true/false
+let position = 0; // hvilken vare som endres i skjemaet
 let addedIds = []; // lagt til i denne runden (for "Angre")
 let source = ""; // "kvittering" eller "varer"
 let busy = false;
@@ -34,7 +35,10 @@ const categorySelect = $("scan-category");
 const expiresInput = $("scan-expires");
 const noteInput = $("scan-note");
 const estimatedEl = $("scan-estimated");
-const allBtn = $("scan-all");
+const review = $("scan-review");
+const sourceEl = $("scan-source");
+const list = $("scan-list");
+const addBtn = $("scan-add");
 
 export function initScan(opts) {
   options = opts;
@@ -89,6 +93,7 @@ async function handleFile(file) {
   title.textContent = "Leser bildet …";
   showStatus("AI-en ser etter matvarer. Det kan ta litt tid.");
   form.hidden = true;
+  review.hidden = true;
   if (!dialog.open) dialog.showModal();
 
   try {
@@ -101,7 +106,7 @@ async function handleFile(file) {
       title.textContent = "Fant ingen varer";
       showStatus("Prøv et skarpere bilde, eller ta bilde av færre varer om gangen.");
     } else {
-      showItem();
+      showList();
     }
   } catch (error) {
     if (thisRun !== run) return;
@@ -211,16 +216,100 @@ function normalize(raw) {
   }
 
   const note = String(raw.note || "").trim();
-  return { name, quantity, unit, location, category, expires, note, estimated: Boolean(expires && raw.expiresEstimated) };
+  return {
+    name, quantity, unit, location, category, expires, note,
+    estimated: Boolean(expires && raw.expiresEstimated),
+    checked: true, // med i det som legges til (ta bort haken hvis varen er feil)
+  };
 }
 
-// ---------- Én vare om gangen ----------
+// ---------- Listen over alt som ble funnet ----------
 
-function showItem() {
-  const item = found[position];
+// "2026-01-12" -> "12.01.2026"
+function formatDate(value) {
+  const [y, m, d] = value.split("-");
+  return `${d}.${m}.${y}`;
+}
+
+// Kort oppsummering under navnet: "2 pk · Kjøleskap · 12.01.2026 (anslått)"
+function describe(item) {
+  const parts = [];
+  if (item.quantity != null) parts.push(`${item.quantity}${item.unit ? " " + item.unit : ""}`);
+  parts.push(options.locations[item.location]);
+  if (item.expires) parts.push(formatDate(item.expires) + (item.estimated ? " (anslått)" : ""));
+  return parts.join(" · ");
+}
+
+// [✓] Kjøttdeig            Endre
+//     2 pk · Fryser · 12.01.2026
+function showList() {
   title.textContent = `Fant ${found.length} ${found.length === 1 ? "vare" : "varer"}`;
   showStatus("");
-  progress.textContent = `Vare ${position + 1} av ${found.length} · fra ${source}`;
+  sourceEl.textContent = `Fra ${source}. Ta bort haken på det som er feil, eller trykk «Endre» for å rette en vare.`;
+  list.innerHTML = "";
+
+  found.forEach((item, index) => {
+    const li = document.createElement("li");
+    li.classList.toggle("skip", !item.checked);
+
+    const label = document.createElement("label");
+    label.className = "cooked-item";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = item.checked;
+    const name = document.createElement("span");
+    name.className = "cooked-name";
+    name.textContent = item.name;
+    const info = document.createElement("small");
+    info.textContent = describe(item);
+    name.append(info);
+    label.append(box, name);
+
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "text-button";
+    edit.textContent = "Endre";
+    edit.setAttribute("aria-label", `Endre ${item.name}`);
+    edit.addEventListener("click", () => showItem(index));
+
+    box.addEventListener("change", () => {
+      item.checked = box.checked;
+      li.classList.toggle("skip", !box.checked);
+      updateAddButton();
+    });
+
+    li.append(label, edit);
+    list.append(li);
+  });
+
+  updateAddButton();
+  form.hidden = true;
+  review.hidden = false;
+}
+
+function updateAddButton() {
+  const count = found.filter((item) => item.checked).length;
+  addBtn.disabled = count === 0;
+  addBtn.textContent = count === 0 ? "Ingen valgt" : `Legg til ${count} ${count === 1 ? "vare" : "varer"}`;
+}
+
+// "Legg til N varer": de som er avhuket
+addBtn.addEventListener("click", () => {
+  for (const item of found) {
+    if (!item.checked) continue;
+    const { estimated, checked, ...data } = item;
+    save(data);
+  }
+  finish();
+});
+
+// ---------- Endre én vare ----------
+
+function showItem(index) {
+  position = index;
+  const item = found[position];
+  showStatus("");
+  progress.textContent = `Endre vare ${position + 1} av ${found.length}`;
 
   nameInput.value = item.name;
   qtyInput.value = item.quantity ?? "";
@@ -231,9 +320,7 @@ function showItem() {
   noteInput.value = item.note;
   estimatedEl.hidden = !item.estimated;
 
-  const left = found.length - position;
-  allBtn.hidden = left < 2;
-  allBtn.textContent = `Legg til alle ${left} som de er`;
+  review.hidden = true;
   form.hidden = false;
 }
 
@@ -279,30 +366,22 @@ function save(item) {
   rememberName(newItem).catch(options.showError); // husk sted, enhet og kategori til neste gang
 }
 
-function next() {
-  position++;
-  if (position < found.length) showItem();
-  else finish();
-}
-
-// "Legg til" – denne varen, så neste
+// "Lagre": ta med endringene tilbake til listen (og huk av varen –
+// har du rettet den, vil du nok ha den med)
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  save(itemFromForm());
-  next();
+  const old = found[position];
+  const changed = itemFromForm();
+  found[position] = {
+    ...changed,
+    estimated: old.estimated && changed.expires === old.expires,
+    checked: true,
+  };
+  showList();
 });
 
-$("scan-skip").addEventListener("click", next);
-
-// "Legg til alle": denne (med endringene dine) og resten slik AI-en foreslo
-allBtn.addEventListener("click", () => {
-  save(itemFromForm());
-  for (const item of found.slice(position + 1)) {
-    const { estimated, ...data } = item;
-    save(data);
-  }
-  finish();
-});
+// "Tilbake": til listen uten å endre noe
+$("scan-back").addEventListener("click", showList);
 
 // Ferdig (eller lukket underveis): si hvor mange som ble lagt til, med "Angre"
 function finish() {
